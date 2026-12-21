@@ -8,7 +8,13 @@
 
 Allows releases only when semrel is running inside GitHub Actions.
 
-This plugin is distributed as the standalone Go binary `semrel-plugin-condition-github-actions`. Semrel executes the binary as a subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment variables, provides release context through `SEMREL_*` environment variables, reads standard output, and treats exit code `0` as success and any non-zero exit code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
+This plugin is distributed as the standalone Go binary
+`semrel-plugin-condition-github-actions`. Semrel executes the binary as a
+subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment
+variables, provides release context through `SEMREL_*` environment variables,
+reads standard output, and treats exit code `0` as success and any non-zero exit
+code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
+`$PATH`.
 
 ## Installation
 
@@ -20,13 +26,15 @@ go install github.com/SemRels/condition-github-actions/cmd/plugin@latest
 
 ### Docker
 
-Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the GitHub Container Registry on every release:
+Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the
+GitHub Container Registry on every release:
 
 ```bash
 docker pull ghcr.io/semrels/condition-github-actions:latest
 ```
 
-Images are signed with [cosign](https://github.com/sigstore/cosign) and include a full SBOM attestation. Verify the signature:
+Images are signed with [cosign](https://github.com/sigstore/cosign) and include
+a full SBOM attestation. Verify the signature:
 
 ```bash
 cosign verify ghcr.io/semrels/condition-github-actions:latest \
@@ -47,7 +55,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
+passes each entry to the plugin as the environment variable shown in the table,
+so you can also set that variable directly (for example in your CI environment)
+instead of using `args`.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -68,10 +79,16 @@ Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passe
 
 `condition-github-actions` works out of the box on:
 - **github.com**
-- **GitHub Enterprise Server (GHES)** (for example `GITHUB_SERVER_URL=https://ghe.example.com` and `GITHUB_API_URL=https://ghe.example.com/api/v3`)
-- **GitHub Enterprise Cloud with data residency** (`*.ghe.com`, for example `GITHUB_SERVER_URL=https://octocorp.ghe.com` and `GITHUB_API_URL=https://api.octocorp.ghe.com`)
+- **GitHub Enterprise Server (GHES)** (for example
+  `GITHUB_SERVER_URL=https://ghe.example.com` and
+  `GITHUB_API_URL=https://ghe.example.com/api/v3`)
+- **GitHub Enterprise Cloud with data residency** (`*.ghe.com`, for example
+  `GITHUB_SERVER_URL=https://octocorp.ghe.com` and
+  `GITHUB_API_URL=https://api.octocorp.ghe.com`)
 
-No `github.com` hostnames are hardcoded, and older GHES runners that only populate `GITHUB_REF` without `GITHUB_REF_NAME` are supported via the `refs/heads/` fallback.
+No `github.com` hostnames are hardcoded, and older GHES runners that only
+populate `GITHUB_REF` without `GITHUB_REF_NAME` are supported via the
+`refs/heads/` fallback.
 
 ## `SEMREL_*` release context used
 
@@ -79,7 +96,8 @@ This plugin does not consume any `SEMREL_*` release context variables directly.
 
 ## Example behavior
 
-The plugin checks the CI environment and succeeds when `GITHUB_ACTIONS=true`. Outside GitHub Actions it exits non-zero to stop the release.
+The plugin checks the CI environment and succeeds when `GITHUB_ACTIONS=true`.
+Outside GitHub Actions it exits non-zero to stop the release.
 
 ## License
 
