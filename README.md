@@ -11,12 +11,9 @@
 Allows releases only when semrel is running inside GitHub Actions.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-condition-github-actions`. Semrel executes the binary as a
-subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment
-variables, provides release context through `SEMREL_*` environment variables,
-reads standard output, and treats exit code `0` as success and any non-zero exit
-code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-condition-github-actions`. semrel starts it as a subprocess and
+talks to it over the semrel gRPC plugin protocol (see [Protocol](#protocol)).
+Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
 
 ## Installation
 
@@ -65,10 +62,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. You can
+also set the environment variable shown in the table (for example as a CI
+variable) instead. An `args` entry takes precedence over the environment
+variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -80,7 +77,7 @@ instead of using `args`.
 | --- | --- | --- |
 | `GITHUB_ACTIONS` | Yes | Must be `"true"`. |
 | `GITHUB_TOKEN` / `GH_TOKEN` | Yes | At least one token variable must be non-empty. |
-| `GITHUB_REF_NAME` | No | Checked when `SEMREL_PLUGIN_BRANCH` is set; falls back to `GITHUB_REF` (`refs/heads/<branch>`) on older runners. |
+| `GITHUB_REF_NAME` | No | Checked when the `branch` option is set; falls back to `GITHUB_REF` (`refs/heads/<branch>`) on older runners. |
 | `GITHUB_REF` | No | Fallback branch reference when `GITHUB_REF_NAME` is unset. |
 | `GITHUB_SERVER_URL` | No | Optional GitHub server URL (for example `https://github.com`, `https://ghe.example.com`, or `https://octocorp.ghe.com`). Validated as an `http`/`https` URL when set. |
 | `GITHUB_API_URL` | No | Optional GitHub API URL (for example `https://api.github.com`, `https://ghe.example.com/api/v3`, or `https://api.octocorp.ghe.com`). Validated as an `http`/`https` URL when set. |
@@ -100,24 +97,40 @@ No `github.com` hostnames are hardcoded, and older GHES runners that only
 populate `GITHUB_REF` without `GITHUB_REF_NAME` are supported via the
 `refs/heads/` fallback.
 
-## `SEMREL_*` release context used
+## Release context used
 
-This plugin does not consume any `SEMREL_*` release context variables directly.
+This plugin does not use any release context data (version, tag, commits) except
+the dry-run flag.
 
 ## Example behavior
 
-The plugin checks the CI environment and succeeds when `GITHUB_ACTIONS=true`.
-Outside GitHub Actions it exits non-zero to stop the release.
+The plugin checks the CI environment and passes when `GITHUB_ACTIONS=true` and a
+token is set. Outside GitHub Actions the check fails and semrel stops the
+release. In dry-run mode the plugin never fails; it reports the decision
+(`allow` or `block`) and the reason instead.
+
+## Testing
+
+Run the plugin through semrel instead of executing the binary directly:
+
+```sh
+GITHUB_ACTIONS=true GITHUB_TOKEN=dummy GITHUB_REF_NAME=main \
+  semrel plugin call semrel-plugin-condition-github-actions \
+  --phase condition --arg branch=main
+```
+
+Add `--dry-run` to see the decision without failing, or `--json` to print the
+full response.
 
 ## Protocol
 
-The plugin speaks the gRPC plugin protocol ([ADR-001], hashicorp/go-plugin,
-`CIConditionPlugin.VerifyConditions`) with semrel cores that support it, and
-falls back to the legacy environment-variable protocol described above for
-older cores. Both modes run the same checks; in gRPC mode a failed check is
-reported as `error_message` instead of a non-zero exit code, and the
-`GITHUB_*` variables are still read from the environment the core passes to
-the plugin process.
+This plugin speaks only the semrel gRPC plugin protocol ([ADR-001],
+hashicorp/go-plugin, `CIConditionPlugin.VerifyConditions`). It requires a semrel
+core with gRPC plugin support ([SemRels/semrel#432]); the legacy
+environment/stdout/exit-code protocol is no longer supported. Run directly, the
+binary only answers `--version` and `--info`; anything else prints a hint and
+exits with code 2. The `GITHUB_*` variables and `SEMREL_PLUGIN_*` settings are
+still read from the environment the core starts the plugin with.
 
 ## License
 
@@ -126,3 +139,4 @@ Apache-2.0
 [plugin documentation]: https://www.semrel.io/plugins/conditions/condition-github-actions/
 
 [ADR-001]: https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md
+[SemRels/semrel#432]: https://github.com/SemRels/semrel/issues/432

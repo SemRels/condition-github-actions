@@ -75,40 +75,34 @@ func TestGRPC_RoundTrip(t *testing.T) {
 	}
 }
 
-func TestLegacy_Binary(t *testing.T) {
+func TestGRPC_ReleaseContextNotFromProcessEnv(t *testing.T) {
 	bin := sdktest.Build(t, ".")
-
-	res := sdktest.RunLegacy(t, bin, map[string]string{
-		"GITHUB_ACTIONS": "true",
-		"GITHUB_TOKEN":   "token",
-		"SEMREL_DRY_RUN": "false",
+	p := sdktest.StartGRPC(t, bin, map[string]string{
+		"GITHUB_ACTIONS":       "false",
+		"SEMREL_DRY_RUN":       "true",
+		"SEMREL_PLUGIN_BRANCH": "env-branch",
+		"GITHUB_REF_NAME":      "main",
 	})
-	if res.ExitCode != 0 {
-		t.Fatalf("expected exit code 0, got %d; stderr: %q", res.ExitCode, res.Stderr)
+
+	resp, err := p.Condition().VerifyConditions(context.Background(), &semrelv1.VerifyConditionsRequest{
+		Ctx: &semrelv1.ReleaseContext{},
+	})
+	if err != nil {
+		t.Fatalf("VerifyConditions: %v", err)
 	}
-
-	res = sdktest.RunLegacy(t, bin, map[string]string{
-		"GITHUB_ACTIONS": "false",
-		"SEMREL_DRY_RUN": "false",
-	})
-	if res.ExitCode != 1 || !strings.Contains(res.Stderr, "condition-github-actions:") {
-		t.Fatalf("expected failure, got exit %d; stderr: %q", res.ExitCode, res.Stderr)
+	msg := resp.GetErrorMessage()
+	if !strings.Contains(msg, "GITHUB_ACTIONS is not set") {
+		t.Fatalf("SEMREL_DRY_RUN must come from the release context only, got %q", msg)
+	}
+	if !strings.Contains(msg, `branch mismatch: want "env-branch" got "main"`) {
+		t.Fatalf("SEMREL_PLUGIN_BRANCH must fall back to the process env, got %q", msg)
 	}
 }
 
-func TestEnvGetter(t *testing.T) {
-	t.Parallel()
-
-	get := envGetter(map[string]string{"SEMREL_DRY_RUN": "true"}, func(key string) string {
-		return "process-" + key
-	})
-	if got := get("SEMREL_DRY_RUN"); got != "true" {
-		t.Fatalf("SEMREL_DRY_RUN = %q", got)
-	}
-	if got := get("SEMREL_PLUGIN_BRANCH"); got != "" {
-		t.Fatalf("SEMREL_* keys must not fall back to the process env, got %q", got)
-	}
-	if got := get("GITHUB_ACTIONS"); got != "process-GITHUB_ACTIONS" {
-		t.Fatalf("GITHUB_ACTIONS = %q", got)
+func TestRunWithoutCookie(t *testing.T) {
+	bin := sdktest.Build(t, ".")
+	sdktest.RunWithoutCookie(t, bin)
+	if res := sdktest.RunWithoutCookie(t, bin, "--version"); res.Stdout != pluginName+" dev\n" {
+		t.Fatalf("unexpected --version output: %q", res.Stdout)
 	}
 }

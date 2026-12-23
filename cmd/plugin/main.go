@@ -26,7 +26,6 @@ func run(getenv func(string) string, stderr io.Writer) int {
 }
 
 func runWithStdout(getenv func(string) string, stdout, stderr io.Writer) int {
-	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
 	c := plugin.NewWithEnv(getenv)
 	err := c.Check()
 	if getenv("SEMREL_DRY_RUN") == "true" {
@@ -54,8 +53,5 @@ func main() {
 		SchemaVersion:  pluginSchemaVersion,
 		SupportsDryRun: true,
 		Condition:      &conditionServer{stderr: os.Stderr},
-		Legacy: func() int {
-			return runWithStdout(os.Getenv, os.Stdout, os.Stderr)
-		},
 	})
 }

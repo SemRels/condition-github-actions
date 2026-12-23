@@ -9,29 +9,25 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	semrelv1 "github.com/SemRels/semrel-api/api/gen/v1"
 	"github.com/SemRels/semrel-api/sdk"
 )
 
-// conditionServer serves CIConditionPlugin.VerifyConditions by running the
-// same logic as the legacy env protocol.
+// conditionServer serves CIConditionPlugin.VerifyConditions.
 type conditionServer struct {
 	semrelv1.UnimplementedCIConditionPluginServer
 	stderr io.Writer
 }
 
 func (s *conditionServer) VerifyConditions(_ context.Context, req *semrelv1.VerifyConditionsRequest) (*semrelv1.VerifyConditionsResponse, error) {
-	getenv := envGetter(sdk.EnvFromContext(req.GetCtx()), os.Getenv)
-
 	var stdout, stderr bytes.Buffer
 	errOut := io.Writer(&stderr)
 	if s.stderr != nil {
 		errOut = io.MultiWriter(s.stderr, &stderr)
 	}
-	code := runWithStdout(getenv, &stdout, errOut)
+	code := runWithStdout(sdk.Getenv(req.GetCtx()), &stdout, errOut)
 
 	resp := &semrelv1.VerifyConditionsResponse{
 		Report: &semrelv1.ExecutionReport{Output: stdout.String()},
@@ -42,31 +38,17 @@ func (s *conditionServer) VerifyConditions(_ context.Context, req *semrelv1.Veri
 	return resp, nil
 }
 
-// envGetter looks up SEMREL_* keys only in the release context env and falls
-// back to the inherited process environment (e.g. GITHUB_*) for other keys.
-func envGetter(env map[string]string, fallback func(string) string) func(string) string {
-	return func(key string) string {
-		if v, ok := env[key]; ok {
-			return v
-		}
-		if strings.HasPrefix(key, "SEMREL_") {
-			return ""
-		}
-		return fallback(key)
-	}
-}
-
 func errorMessage(stderr string, code int) string {
 	var lines []string
 	for _, line := range strings.Split(stderr, "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "plugin_schema_version=") {
+		if line == "" {
 			continue
 		}
 		lines = append(lines, line)
 	}
 	if len(lines) == 0 {
-		return fmt.Sprintf("condition-github-actions: exit code %d", code)
+		return fmt.Sprintf("%s: exit code %d", pluginName, code)
 	}
 	return strings.Join(lines, "\n")
 }
