@@ -125,8 +125,8 @@ full response.
 ## Protocol
 
 This plugin speaks only the semrel gRPC plugin protocol ([ADR-001],
-hashicorp/go-plugin, `CIConditionPlugin.VerifyConditions`). It requires a semrel
-core with gRPC plugin support ([SemRels/semrel#432]); the legacy
+hashicorp/go-plugin, `CIConditionPlugin.VerifyConditions`). It requires semrel
+0.33.0 or later; the legacy
 environment/stdout/exit-code protocol is no longer supported. Run directly, the
 binary only answers `--version` and `--info`; anything else prints a hint and
 exits with code 2. The `GITHUB_*` variables and `SEMREL_PLUGIN_*` settings are
@@ -139,4 +139,3 @@ Apache-2.0
 [plugin documentation]: https://www.semrel.io/plugins/conditions/condition-github-actions/
 
 [ADR-001]: https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md
-[SemRels/semrel#432]: https://github.com/SemRels/semrel/issues/432
