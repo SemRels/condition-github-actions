@@ -10,16 +10,22 @@ import (
 	"os"
 
 	plugin "github.com/SemRels/condition-github-actions/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "condition-github-actions"
+	pluginSchemaVersion = 1
+)
+
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 func run(getenv func(string) string, stderr io.Writer) int {
 	return runWithStdout(getenv, io.Discard, stderr)
 }
 
 func runWithStdout(getenv func(string) string, stdout, stderr io.Writer) int {
-	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
 	c := plugin.NewWithEnv(getenv)
 	err := c.Check()
 	if getenv("SEMREL_DRY_RUN") == "true" {
@@ -41,5 +47,11 @@ func runWithStdout(getenv func(string) string, stdout, stderr io.Writer) int {
 }
 
 func main() {
-	os.Exit(runWithStdout(os.Getenv, os.Stdout, os.Stderr))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Condition:      &conditionServer{stderr: os.Stderr},
+	})
 }
